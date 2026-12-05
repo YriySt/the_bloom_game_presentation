@@ -56,11 +56,12 @@ Built with Laravel 13.
 
 ## Tech stack
 
-PHP 8.3+ · Laravel 13 · Blade · Tailwind CSS 4 · Vite · vanilla JS · SQLite locally, MySQL in production · PHPUnit · Docker for local development
+PHP 8.3+ · Laravel 13 · Blade · Tailwind CSS 4 · Vite · vanilla JS · MySQL (SQLite also works) · PHPUnit · Docker for local development
 
 ## Getting started with Docker
 
-No PHP or Node.js on your machine needed, only [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+No PHP, Node.js or MySQL on your machine needed, only [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+Compose runs three containers: `app` (PHP), `node` (Vite) and `mysql` (MySQL 8.4, data kept in the `mysql-data` volume).
 
 ```bash
 git clone https://github.com/YriySt/the_bloom_game_presentation.git
@@ -68,9 +69,8 @@ cd the_bloom_game_presentation
 
 docker compose build
 docker compose run --rm app composer install
-docker compose run --rm app cp .env.example .env
+cp .env.example .env                                        # then set any DB_PASSWORD in .env
 docker compose run --rm app php artisan key:generate
-docker compose run --rm app touch database/database.sqlite
 docker compose run --rm app php artisan migrate --seed      # tables + demo content
 ln -s ../storage/app/public public/storage                  # makes uploaded images public
 
@@ -84,24 +84,30 @@ docker compose up                                           # site + Vite hot re
 Open http://localhost:8000 for the site and http://localhost:8000/admin for the admin panel.
 `docker compose up` also starts Vite, so changes in `resources/` show up without a rebuild.
 
+To browse the database from PhpStorm, TablePlus or similar, connect to `127.0.0.1:3306`
+with `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` from `.env`. The port is open only on your machine.
+Tests always use a separate in-memory SQLite database (see `phpunit.xml`), so they never touch this data.
+
 Useful commands:
 
 ```bash
 docker compose run --rm app php artisan test                # tests
 docker compose run --rm app vendor/bin/pint                 # code style
 docker compose run --rm app php artisan migrate:fresh --seed  # reset the database to the demo content
+docker compose down -v                                      # stop and delete the database volume
 ```
 
 ## Getting started without Docker
 
 Requirements: PHP 8.3+ with `gd`, `intl`, `pdo_sqlite`, `fileinfo` and `zip` extensions, Composer, and Node.js 22+.
+In `.env`, set `DB_CONNECTION=sqlite` (simplest) or point `DB_HOST` and the other `DB_*` values to your own MySQL.
 
 ```bash
 composer install
-cp .env.example .env
+cp .env.example .env            # then edit the DB_* lines
 php artisan key:generate
 
-touch database/database.sqlite
+touch database/database.sqlite  # only for SQLite
 php artisan migrate --seed      # tables + demo content
 php artisan storage:link        # makes uploaded images public
 
@@ -120,7 +126,8 @@ For front-end work, run `npm run dev` next to `php artisan serve` to get hot rel
 
 | Variable | Purpose |
 |---|---|
-| `DB_CONNECTION=mysql` + `DB_*` | Use MySQL instead of SQLite. |
+| `DB_*` | Database. MySQL in Docker by default; `DB_CONNECTION=sqlite` for a single-file database. |
+| `APP_PORT`, `VITE_PORT`, `FORWARD_DB_PORT` | Docker host ports (8000, 5173, 3306) if they are busy. |
 
 Store and community links are edited in the admin panel (Links), not in `.env`.
 
@@ -156,7 +163,7 @@ resources/views/news/                 news list and post
 resources/views/partials/             footer, news card, language switcher
 resources/views/admin/                admin panel
 database/seeders/DemoContentSeeder    demo texts, FAQ, news + generated images
-compose.yaml, docker/php/Dockerfile   local development in Docker
+compose.yaml, docker/php/Dockerfile   local development in Docker (PHP, Vite, MySQL)
 tests/                                Feature and Unit tests
 ```
 

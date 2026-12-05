@@ -1,9 +1,9 @@
-# Local development without PHP or Node on the host machine.
+# Local development without PHP, Node or MySQL on the host machine.
 #
-#   docker compose up          site on http://localhost:8000 + Vite hot reload
+#   docker compose up          site on http://localhost:8000 + Vite hot reload + MySQL
 #   docker compose run --rm app php artisan test
 #
-# See README.md → "Getting started with Docker".
+# Database settings (DB_*) are read from .env. See README.md → "Getting started with Docker".
 
 services:
     app:
@@ -16,6 +16,9 @@ services:
             - "${APP_PORT:-8000}:8000"
         environment:
             PHP_CLI_SERVER_WORKERS: 4
+        depends_on:
+            mysql:
+                condition: service_healthy
         command: php artisan serve --host=0.0.0.0 --port=8000
 
     node:
@@ -30,3 +33,26 @@ services:
             VITE_DEV_SERVER_HOST: 0.0.0.0
             VITE_HMR_HOST: localhost
         command: npm run dev
+
+    mysql:
+        image: mysql:8.4
+        environment:
+            MYSQL_DATABASE: "${DB_DATABASE:-the_bloom}"
+            MYSQL_USER: "${DB_USERNAME:-the_bloom}"
+            MYSQL_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env}"
+            MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env}"
+        ports:
+            # Only reachable from this machine: for PhpStorm, TablePlus, etc.
+            - "127.0.0.1:${FORWARD_DB_PORT:-3306}:3306"
+        volumes:
+            - mysql-data:/var/lib/mysql
+        healthcheck:
+            test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+            start_period: 20s
+
+volumes:
+    # The database survives `docker compose down`; `docker compose down -v` deletes it.
+    mysql-data:
